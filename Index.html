@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#176b45"><title>تموينات العاصمة</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--g:#176b45;--g2:#238654;--gold:#d7ad45;--bg:#f4f7f3;--ink:#203128}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#125638,#238654);color:white;padding:20px 16px 24px;border-bottom:4px solid var(--gold)}
+.head{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:54px;height:54px;border-radius:16px;background:linear-gradient(145deg,#f5d77c,#c79a2e);display:grid;place-items:center;font-size:29px;color:#174c32}
+h1{font-size:23px;margin:0 0 5px}.sub{font-size:13px;opacity:.9}.admin-open{background:white;color:var(--g);border:0;border-radius:10px;padding:10px 13px;font-weight:bold}
+main{max-width:1100px;margin:18px auto;padding:0 14px 100px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+input,textarea{font:inherit;border:1px solid #d8e1da;border-radius:10px;padding:11px;background:white;color:var(--ink);min-width:0}
+#search{flex:1;min-width:190px}.chips{display:flex;gap:8px;overflow:auto;padding:3px 0 12px}
+.chip{border:1px solid #d8e1da;background:white;border-radius:22px;padding:8px 14px;white-space:nowrap}.chip.active{background:var(--g);color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.product{background:white;border:1px solid #e5ebe6;border-radius:15px;overflow:hidden;box-shadow:0 2px 8px #193c2410;display:flex;flex-direction:column}
+.photo{height:132px;background:#edf3ed;display:grid;place-items:center;overflow:hidden;font-size:48px;color:#87978b}.photo img{width:100%;height:100%;object-fit:cover}
+.pbody{padding:11px;display:flex;flex-direction:column;gap:7px;flex:1}.pname{font-weight:bold}.desc{font-size:12px;color:#6d7b72;min-height:16px}.price{color:var(--g);font-weight:bold}
+button{cursor:pointer}.add,.primary,.secondary,.danger{border:0;border-radius:9px;padding:9px 12px;font-weight:bold}.add,.primary{background:var(--g);color:white}.secondary{background:#e9f0eb;color:var(--g)}.danger{background:#fae9e9;color:#b83232}
+.empty{text-align:center;color:#6d7b72;padding:35px;background:white;border-radius:14px}
+.cartbar{position:fixed;bottom:12px;left:12px;right:12px;max-width:600px;margin:auto;background:var(--g);color:white;border:2px solid var(--gold);border-radius:14px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 5px 22px #0003;z-index:5}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:14px;z-index:10}.panel{background:white;border-radius:16px;padding:18px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.panel h2{margin:0 0 14px;color:var(--g)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.wide{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.small{font-size:12px;color:#6d7b72}.status{font-size:13px;margin:10px 0;color:#6d7b72;min-height:18px}
+.cartline,.admin-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #edf0ed}
+.admin-list{display:grid;gap:8px;margin-top:12px}
+@media(max-width:480px){h1{font-size:19px}.logo{width:46px;height:46px}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style></head>
+<body>
+<header><div class="head"><div class="brand"><div class="logo">🛒</div><div><h1>تموينات العاصمة</h1><div class="sub">اطلب احتياجاتك بسهولة</div></div></div><button class="admin-open" onclick="openAdmin()">إدارة المتجر</button></div></header>
+<main><div class="toolbar"><input id="search" placeholder="ابحث عن منتج..." oninput="renderProducts()"><button class="secondary" id="refreshBtn" onclick="loadStore()">تحديث المنتجات</button></div><div id="storeStatus" class="status" role="status" aria-live="polite">جارٍ الاتصال بالمتجر...</div><div class="chips" id="categories"></div><div id="products" class="grid"></div></main>
+<div class="cartbar" onclick="openCart()"><span>🛍️ السلة: <b id="cartCount">0</b></span><b id="cartTotal">0 ريال</b><span>عرض الطلب ←</span></div>
+<div class="modal" id="cartModal"><div class="panel"><h2>سلة المشتريات</h2><div id="cartItems"></div><div style="font-weight:bold;margin-top:12px">الإجمالي: <span id="cartSum">0</span> ريال</div><div class="formgrid" style="margin-top:12px"><input id="customerName" placeholder="اسم العميل"><input id="customerPhone" placeholder="رقم الهاتف"><textarea id="customerAddress" class="wide" placeholder="العنوان أو ملاحظات التوصيل"></textarea></div><div class="actions"><button class="primary" onclick="sendOrder()">إرسال الطلب عبر واتساب</button><button class="secondary" onclick="closeModal('cartModal')">متابعة التسوق</button></div></div></div>
+<div class="modal" id="adminModal"><div class="panel"><h2>إدارة تموينات العاصمة</h2><div id="loginArea"><p class="small">دخول المدير المسجل في النظام</p><div class="formgrid"><input id="adminEmail" type="email" placeholder="البريد الإلكتروني"><input id="adminPassword" type="password" placeholder="كلمة المرور"></div><div class="actions"><button class="primary" onclick="adminLogin()">دخول</button><button class="secondary" onclick="closeModal('adminModal')">إغلاق</button></div></div>
+<div id="manageArea" style="display:none"><div class="small">المنتجات التي تحفظها هنا تظهر لجميع العملاء.</div><div class="formgrid" style="margin-top:12px"><input id="prodName" placeholder="اسم المنتج"><input id="prodPrice" type="number" min="0" step=".01" placeholder="السعر بالريال"><input id="prodUnit" placeholder="الوحدة (حبة، كرتون...)"><select id="prodCategory" style="font:inherit;border:1px solid #d8e1da;border-radius:10px;padding:11px;background:white;color:var(--ink)"><option value="">بدون قسم</option></select><input id="prodEmoji" placeholder="رمز تعبيري" value="🛒"><label class="small" style="display:flex;align-items:center;gap:7px"><input id="prodAvailable" type="checkbox" checked> متاح للبيع</label><input id="prodImage" type="file" accept="image/*"><textarea id="prodDesc" class="wide" placeholder="وصف المنتج (اختياري)"></textarea></div><div class="actions"><button class="primary" onclick="saveProduct()">حفظ المنتج</button><button class="secondary" onclick="resetProductForm()">جديد</button><button class="secondary" onclick="adminLogout()">تسجيل الخروج</button></div><div id="adminStatus" class="status"></div><div id="adminProducts" class="admin-list"></div></div></div></div>
+<script>
+const SUPABASE_URL="https://dypkuvcxuzdeepfkfdqh.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_6EQTM_eLUIeel9QvPHuBXQ_Ht6UVdC1";
+const WHATSAPP_NUMBER="967771196736",BUCKET="product-images";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let products=[],adminProducts=[],categories=[],cart={},activeCategory="الكل",editingId=null,session=null;
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function closeModal(id){$(id).style.display="none"}function openAdmin(){$("adminModal").style.display="flex"}function openCart(){renderCart();$("cartModal").style.display="flex"}
+function setStatus(t){$("adminStatus").textContent=t}
+function categoryName(product){return categories.find(c=>String(c.id)===String(product.category_id))?.name||""}
+function showStoreStatus(message,isError=false){const el=$("storeStatus");if(el){el.textContent=message;el.style.color=isError?"#b83232":"#6d7b72"}}
+async function loadStore(){
+ const btn=$("refreshBtn");if(btn){btn.disabled=true;btn.textContent="جارٍ التحديث..."}
+ showStoreStatus("جارٍ تحميل المنتجات والأقسام...");
+ try{
+  const p=await db.from("products").select("id,name,description,price,unit,category_id,image_url,is_available,is_active,created_at,updated_at").eq("is_active",true).order("created_at",{ascending:false});
+  if(p.error)throw new Error("خطأ تحميل المنتجات: "+p.error.message);
+  const c=await db.from("categories").select("id,name,is_active,created_at").eq("is_active",true).order("name");
+  if(c.error)throw new Error("خطأ تحميل الأقسام: "+c.error.message);
+  categories=c.data||[];products=p.data||[];
+  if(session){
+   const ap=await db.from("products").select("id,name,description,price,unit,category_id,image_url,is_available,is_active,created_at,updated_at").order("created_at",{ascending:false});
+   if(ap.error)throw new Error("خطأ تحميل منتجات الإدارة: "+ap.error.message);
+   adminProducts=ap.data||[];
+  }else{adminProducts=[]}
+  renderCategoryOptions();renderCategories();renderProducts();renderAdminProducts();
+  showStoreStatus(products.length?`تم تحميل ${products.length} منتج بنجاح.`:"تم الاتصال بقاعدة البيانات، لكن لا توجد منتجات نشطة حتى الآن.");
+ }catch(error){
+  const message=error?.message||String(error);showStoreStatus(message,true);
+  $("products").innerHTML=`<div class="empty">تعذر تحميل المتجر.<br><span class="small">${esc(message)}</span></div>`;
+  console.error("Store loading failed:",error);
+ }finally{if(btn){btn.disabled=false;btn.textContent="تحديث المنتجات"}}
+}
+function renderCategoryOptions(){const el=$("prodCategory");if(!el)return;const current=el.value;el.innerHTML='<option value="">بدون قسم</option>'+categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");if(categories.some(c=>String(c.id)===current))el.value=current}
+
+function renderCategories(){const names=["الكل",...new Set(products.map(x=>categoryName(x)).filter(Boolean))];$("categories").innerHTML=names.map(n=>`<button class="chip ${activeCategory===n?'active':''}" onclick="chooseCategory('${esc(n).replace(/'/g,"&#39;")}')">${esc(n)}</button>`).join("")}
+function chooseCategory(n){activeCategory=n;renderCategories();renderProducts()}
+function renderProducts(){const q=$("search").value.trim().toLowerCase();const list=products.filter(p=>p.is_available!==false&&(activeCategory==="الكل"||(categoryName(p)===activeCategory))&&(`${p.name||""} ${p.description||""}`).toLowerCase().includes(q));$("products").innerHTML=list.length?list.map(p=>`<article class="product"><div class="photo">${p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}">`:"🛒"}</div><div class="pbody"><div class="pname">${esc(p.name)}</div><div class="desc">${esc(p.description||"")}</div><div class="price">${money(p.price)} ريال ${esc(p.unit||"")}</div><button class="add" onclick="addToCart('${String(p.id)}')">أضف إلى السلة</button></div></article>`).join(""):'<div class="empty">لا توجد منتجات مطابقة حاليًا.</div>'}
+function addToCart(id){cart[id]=(cart[id]||0)+1;updateCartBar()}
+function cartTotal(){return Object.entries(cart).reduce((s,[id,q])=>s+Number(products.find(p=>String(p.id)===id)?.price||0)*q,0)}
+function updateCartBar(){$("cartCount").textContent=Object.values(cart).reduce((a,b)=>a+b,0);$("cartTotal").textContent=money(cartTotal())+" ريال"}
+function renderCart(){const rows=Object.entries(cart).filter(([id,q])=>q>0).map(([id,q])=>{const p=products.find(x=>String(x.id)===id);return p?`<div class="cartline"><span>${esc(p.name)} × ${q}</span><span>${money(p.price*q)} ريال <button class="secondary" onclick="changeQty('${id}',-1)">−</button> <button class="secondary" onclick="changeQty('${id}',1)">+</button></span></div>`:""}).join("");$("cartItems").innerHTML=rows||'<p class="small">السلة فارغة.</p>';$("cartSum").textContent=money(cartTotal());updateCartBar()}
+function changeQty(id,d){cart[id]=Math.max(0,(cart[id]||0)+d);if(!cart[id])delete cart[id];renderCart()}
+function sendOrder(){const lines=Object.entries(cart).map(([id,q])=>{const p=products.find(x=>String(x.id)===id);return p?`• ${p.name} × ${q} = ${money(p.price*q)} ريال`:""}).filter(Boolean);if(!lines.length){alert("السلة فارغة");return}const msg=`طلب جديد - تموينات العاصمة\nالاسم: ${$("customerName").value||"غير محدد"}\nالهاتف: ${$("customerPhone").value||"غير محدد"}\nالعنوان: ${$("customerAddress").value||"غير محدد"}\n\n${lines.join("\n")}\n\nالإجمالي: ${money(cartTotal())} ريال`;window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(msg),"_blank")}
+async function adminLogin(){const {data,error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});if(error){alert("تعذر تسجيل الدخول: "+error.message);return}session=data.session;$("loginArea").style.display="none";$("manageArea").style.display="block";await loadStore()}
+async function adminLogout(){await db.auth.signOut();session=null;$("manageArea").style.display="none";$("loginArea").style.display="block"}
+function resetProductForm(){editingId=null;["prodName","prodPrice","prodUnit","prodCategory","prodDesc"].forEach(x=>$(x).value="");$("prodEmoji").value="🛒";$("prodAvailable").checked=true;$("prodImage").value=""}
+function editProduct(id){const p=adminProducts.find(x=>String(x.id)===String(id));if(!p)return;editingId=p.id;$("prodName").value=p.name||"";$("prodPrice").value=p.price||"";$("prodUnit").value=p.unit||"";$("prodCategory").value=p.category_id||"";$("prodDesc").value=p.description||"";$("prodEmoji").value="🛒";$("prodAvailable").checked=p.is_available!==false;setStatus("تعديل المنتج: "+p.name);window.scrollTo({top:0,behavior:"smooth"})}
+async function saveProduct(){
+ if(!session){setStatus("سجل دخول المدير أولاً.");return}
+ const name=$("prodName").value.trim(),price=Number($("prodPrice").value),categoryId=$("prodCategory").value||null;
+ if(!name||!Number.isFinite(price)||price<0){setStatus("أدخل اسم المنتج وسعرًا صحيحًا.");return}
+ let image_url=adminProducts.find(p=>String(p.id)===String(editingId))?.image_url||null;
+ const file=$("prodImage").files[0];
+ if(file){
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase(),path=`${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  const up=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type});
+  if(up.error){setStatus("فشل رفع الصورة: "+up.error.message);return}
+  image_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+ }
+ const payload={name,price,unit:$("prodUnit").value.trim(),description:$("prodDesc").value.trim(),category_id:categoryId,image_url,is_available:$("prodAvailable").checked,is_active:(editingId?!!adminProducts.find(p=>String(p.id)===String(editingId))?.is_active:true),updated_at:new Date().toISOString()};
+ const result=editingId?await db.from("products").update(payload).eq("id",editingId):await db.from("products").insert(payload);
+ if(result.error){setStatus("لم يتم الحفظ: "+result.error.message);return}
+ setStatus("تم حفظ المنتج بنجاح.");resetProductForm();await loadStore();
+}
+async function toggleProductActive(id){if(!session)return;const p=adminProducts.find(x=>String(x.id)===String(id));if(!p)return;const next=!p.is_active;const action=next?"إظهار":"إخفاء";if(!confirm(`هل تريد ${action} المنتج «${p.name}»؟`))return;const r=await db.from("products").update({is_active:next,updated_at:new Date().toISOString()}).eq("id",id);if(r.error){setStatus(`تعذر ${action} المنتج: `+r.error.message);return}await loadStore();setStatus(next?"تم إظهار المنتج في المتجر.":"تم إخفاء المنتج من المتجر، وبياناته محفوظة.")}
+async function toggleAvailability(id){const p=adminProducts.find(x=>String(x.id)===String(id));if(!p)return;const r=await db.from("products").update({is_available:!p.is_available,updated_at:new Date().toISOString()}).eq("id",id);if(r.error){setStatus("تعذر تغيير التوفر: "+r.error.message);return}await loadStore()}
+function renderAdminProducts(){$("adminProducts").innerHTML=adminProducts.map(p=>`<div class="admin-row"><span>${esc(p.name)} — ${money(p.price)} ريال <small>(${p.is_active?"ظاهر في المتجر":"مخفي عن العملاء"} · ${p.is_available===false?"غير متاح للبيع":"متاح للبيع"})</small></span><span><button class="secondary" onclick="editProduct('${String(p.id)}')">تعديل</button> <button class="secondary" onclick="toggleAvailability('${String(p.id)}')">تغيير التوفر</button> <button class="${p.is_active?"danger":"primary"}" onclick="toggleProductActive('${String(p.id)}')">${p.is_active?"إخفاء":"إظهار"}</button></span></div>`).join("") || '<div class="empty">لا توجد منتجات مسجلة.</div>'}
+db.auth.getSession().then(async ({data})=>{if(data.session){session=data.session;$("loginArea").style.display="none";$("manageArea").style.display="block";await loadStore()}else{loadStore()}});updateCartBar();
+</script></body></html>
